@@ -2,11 +2,12 @@
 
 # 🧠 An Adaptive Cognitive Load-Aware Study Planning Framework for Personalized Learning
 
-[![Language: Python](https://shields.io)](https://python.org)
-[![Backend: Java](https://shields.io)](https://oracle.com)
-[![Database: MySQL](https://shields.io)](https://mysql.com)
-[![Frontend: HTML/JS](https://shields.io)]()
-[![Dataset: ASSISTments](https://shields.io)]()
+![Python](https://shields.io)
+![Java](https://shields.io)
+![MySQL](https://shields.io)
+![Frontend](https://shields.io)
+![Dataset](https://shields.io)
+
 
 **A real-time, non-invasive study planner that infers learner cognitive workload from diagnostic quiz telemetry and dynamically adapts daily study schedules.**
 
