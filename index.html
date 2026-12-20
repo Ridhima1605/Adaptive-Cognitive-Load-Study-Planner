@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Adaptive Study Planner (Cognitive Load Aware)</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --primary: #1e3a8a; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    .container { max-width: 1150px; margin: auto; }
+    header { background: var(--primary); color: white; padding: 18px 24px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 20px; }
+    .badge { padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 13px; background: #e2e8f0; color: #0f172a; }
+    .badge.Low { background: #dcfce7; color: #166534; }
+    .badge.Moderate { background: #fef9c3; color: #854d0e; }
+    .badge.High { background: #fee2e2; color: #991b1b; }
+    .btn { background: #2563eb; color: white; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn:hover { background: #1d4ed8; }
+    .btn-outline { background: white; color: var(--primary); border: 1px solid white; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+    @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .card h2 { margin-top: 0; font-size: 17px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; color: var(--primary); }
+    .rule-box { background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px; border-radius: 6px; margin-bottom: 15px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; }
+    .quiz-q { background: #f8fafc; padding: 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
+    .opt-btn { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: white; cursor: pointer; }
+    .opt-btn.selected { background: #dbeafe; border-color: #2563eb; font-weight: 600; }
+    .hint-text { font-size: 13px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 4px; margin-top: 6px; display: none; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+    .modal-content { background: white; padding: 24px; border-radius: 10px; max-width: 440px; width: 90%; }
+    input[type="number"], select { width: 100%; padding: 8px; margin: 6px 0 14px 0; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>AI Adaptive Study Planner</h1>
+      <small id="studentInfo">Loading student profile...</small>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span id="loadBadge" class="badge">Load: --</span>
+      <button class="btn btn-outline" onclick="toggleMode()">Mode: <span id="modeLabel">--</span></button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left Column: Adaptive Study Plan & Topic Mastery -->
+    <div>
+      <div class="card">
+        <h2>Today's Generated Study Plan</h2>
+        <div class="rule-box" id="firedRuleBox">Loading recommendation rule...</div>
+        <p style="font-size:13px; color:#475569;" id="capacitySummary"></p>
+        <table>
+          <thead><tr><th>Block #</th><th>Topic</th><th>Subject</th><th>Duration</th><th>Priority</th></tr></thead>
+          <tbody id="scheduleTable"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h2>Topic Mastery & Exam Countdown</h2>
+        <table>
+          <thead><tr><th>Topic</th><th>Difficulty</th><th>Mastery</th><th>Exam In</th><th>Repeated Errors</th></tr></thead>
+          <tbody id="topicsTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right Column: 5-Question Quiz & Cognitive Load Chart -->
+    <div>
+      <div class="card">
+        <h2>5-Question Diagnostic Quiz Block</h2>
+        <label style="font-size:13px; font-weight:600;">Select Topic to Practice:</label>
+        <select id="topicSelect"></select>
+        <div id="quizContainer"></div>
+        <button class="btn" style="width:100%; margin-top:10px;" onclick="openRatingModal()">Submit Quiz & Log Effort</button>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h2>Cognitive Load Trend (CLI vs. Smoothed Load)</h2>
+        <canvas id="loadChart" height="160"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Post-Quiz Effort & NASA-TLX Modal -->
+<div class="modal" id="ratingModal">
+  <div class="modal-content">
+    <h3 style="margin-top:0; color:var(--primary);">Post-Session Self-Report</h3>
+    <p style="font-size:13px; color:#475569;">Required for pilot ground-truth validation (Section 5).</p>
+    <label>Mental Effort Rating (1 = Very Low, 9 = Very High):</label>
+    <input type="number" id="effortInput" min="1" max="9" value="5" />
+
+    <div id="nasaDiv" style="display:none;">
+      <label>NASA-TLX Overall Workload Score (0 - 100) [Every 3rd Session]:</label>
+      <input type="number" id="nasaInput" min="0" max="100" placeholder="e.g., 55" />
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button class="btn" style="background:#64748b;" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="submitQuizData()">Save & Update Plan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "http://localhost:8080/api";
+let sessionCount = 0;
+let chartInstance = null;
+
+// Sample 5-question diagnostic block
+const sampleQuestions = [
+  { q: "Q1. What is the derivative of sin(2x)?", opts: ["cos(2x)", "2cos(2x)", "-2cos(2x)"], ans: 1, hint: "Use the chain rule: d/dx[sin(u)] = cos(u) * du/dx." },
+  { q: "Q2. Snell's law relates angles of incidence and refraction to:", opts: ["Wavelength only", "Refractive indices", "Lens focal length"], ans: 1, hint: "n1 * sin(theta1) = n2 * sin(theta2)." },
+  { q: "Q3. If f(x) = x^3 - 3x, where is the local minimum?", opts: ["x = 1", "x = -1", "x = 0"], ans: 0, hint: "Set f'(x) = 3x^2 - 3 = 0 and check f''(x) > 0." },
+  { q: "Q4. Total internal reflection occurs when light travels from:", opts: ["Rarer to denser medium", "Denser to rarer medium", "Vacuum to glass"], ans: 1, hint: "Angle of incidence must exceed the critical angle in the denser medium." },
+  { q: "Q5. Evaluate integral of 2x * e^(x^2) dx:", opts: ["e^(x^2) + C", "2e^(x^2) + C", "x^2 * e^(x^2) + C"], ans: 0, hint: "Substitute u = x^2, so du = 2x dx." }
+];
+
+let quizState = [];
+let sessionStartTime = Date.now();
+
+function initQuiz() {
+  sessionStartTime = Date.now();
+  quizState = sampleQuestions.map(() => ({
+    selected: null,
+    retries: 0,
+    hintUsed: 0,
+    qStart: Date.now(),
+    timeSpentSec: 45
+  }));
+
+  const container = document.getElementById("quizContainer");
+  container.innerHTML = "";
+  sampleQuestions.forEach((item, idx) => {
+    const div = document.createElement("div");
+    div.className = "quiz-q";
+    let optsHtml = item.opts.map((opt, oIdx) =>
+      `<button class="opt-btn" id="opt_${idx}_${oIdx}" onclick="selectOption(${idx}, ${oIdx})">${opt}</button>`
+    ).join("");
+    div.innerHTML = `
+      <div style="font-weight:600; font-size:14px; margin-bottom:6px;">${item.q}</div>
+      ${optsHtml}
+      <button style="font-size:12px; color:#2563eb; background:none; border:none; cursor:pointer; padding:0; margin-top:4px;" onclick="showHint(${idx})">Need a Hint?</button>
+      <div class="hint-text" id="hint_${idx}">${item.hint}</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function selectOption(qIdx, oIdx) {
+  const state = quizState[qIdx];
+  if (state.selected !== null && state.selected !== oIdx) {
+    state.retries += 1;
+  }
+  state.selected = oIdx;
+  state.timeSpentSec = Math.max(5, (Date.now() - state.qStart) / 1000);
+
+  sampleQuestions[qIdx].opts.forEach((_, i) => {
+    document.getElementById(`opt_${qIdx}_${i}`).classList.toggle("selected", i === oIdx);
+  });
+}
+
+function showHint(qIdx) {
+  quizState[qIdx].hintUsed = 1;
+  document.getElementById(`hint_${qIdx}`).style.display = "block";
+}
+
+function openRatingModal() {
+  document.getElementById("nasaDiv").style.display = ((sessionCount + 1) % 3 === 0) ? "block" : "none";
+  document.getElementById("ratingModal").style.display = "flex";
+}
+
+function closeModal() {
+  document.getElementById("ratingModal").style.display = "none";
+}
+
+async function submitQuizData() {
+  let correctCount = 0;
+  let times = [];
+  let totalRetries = 0;
+  let totalHints = 0;
+
+  sampleQuestions.forEach((q, idx) => {
+    const st = quizState[idx];
+    if (st.selected === q.ans && st.hintUsed === 0) correctCount++;
+    times.push(st.timeSpentSec);
+    totalRetries += (1 + st.retries);
+    totalHints += st.hintUsed;
+  });
+
+  times.sort((a, b) => a - b);
+  const medianTime = times[Math.floor(times.length / 2)];
+  const durationMin = Math.max(1, (Date.now() - sessionStartTime) / 60000);
+
+  const payload = {
+    topicId: document.getElementById("topicSelect").value,
+    accuracy: (correctCount / sampleQuestions.length).toFixed(2),
+    medianTimeSec: medianTime.toFixed(1),
+    avgRetries: (totalRetries / sampleQuestions.length).toFixed(2),
+    hintRate: (totalHints / sampleQuestions.length).toFixed(2),
+    durationMin: durationMin.toFixed(1),
+    effortRating: document.getElementById("effortInput").value,
+    nasaTlx: document.getElementById("nasaInput").value
+  };
+  await fetch(`${API_BASE}/submit-quiz`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  closeModal();
+  initQuiz();
+  loadDashboard();
+}
+
+async function toggleMode() {
+  await fetch(`${API_BASE}/toggle-mode`, { method: "POST" });
+  loadDashboard();
+}
+
+async function loadDashboard() {
+  const res = await fetch(`${API_BASE}/dashboard`);
+  const data = await res.json();
+
+  document.getElementById("studentInfo").innerText = `${data.student.name} | Daily Max: ${data.student.hMax} hrs`;
+  const badge = document.getElementById("loadBadge");
+  badge.innerText = `Load: ${data.student.loadLevel} (${data.student.currentLoad})`;
+  badge.className = `badge ${data.student.loadLevel}`;
+  document.getElementById("modeLabel").innerText = data.student.planMode;
+
+  document.getElementById("firedRuleBox").innerText = data.plan.firedRule;
+  document.getElementById("capacitySummary").innerText =
+    `Effective Capacity: ${data.plan.capacityMin} min | Reserved Revision (20%): ${data.plan.revisionMin} min | Block Length: ${data.plan.blockSizeMin} min`;
+
+  const schedBody = document.getElementById("scheduleTable");
+  schedBody.innerHTML = data.plan.blocks.map((b, i) =>
+    `<tr><td>Block ${i + 1}</td><td><b>${b.topic}</b></td><td>${b.subject}</td><td>${b.durationMin} min</td><td>${b.priority}</td></tr>`
+  ).join("");
+
+  const topBody = document.getElementById("topicsTable");
+  const topSelect = document.getElementById("topicSelect");
+  topBody.innerHTML = "";
+  topSelect.innerHTML = "";
+  data.topics.forEach(t => {
+    topBody.innerHTML += `<tr><td>${t.name}</td><td>Level ${t.difficulty}</td><td>${Math.round(t.mastery * 100)}%</td><td>${t.daysLeft} days</td><td>${t.errors}</td></tr>`;
+    topSelect.innerHTML += `<option value="${t.id}">${t.name} (${t.subject})</option>`;
+  });
+
+  sessionCount = data.history.length;
+  renderChart(data.history);
+}
+
+function renderChart(history) {
+  const canvas = document.getElementById("loadChart");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width = canvas.parentElement.clientWidth - 40;
+  const h = canvas.height = 220;
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 40, padR = 20, padT = 20, padB = 30;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  // Draw Grid & Y-Axis Labels (0.0 to 1.0)
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.fillStyle = "#64748b";
+  ctx.font = "12px Segoe UI, sans-serif";
+  for (let i = 0; i <= 4; i++) {
+    const val = (i * 0.25).toFixed(2);
+    const y = padT + plotH - (i * 0.25 * plotH);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+    ctx.stroke();
+    ctx.fillText(val, 5, y + 4);
+  }
+
+  if (!history || history.length === 0) {
+    ctx.fillStyle = "#64748b";
+    ctx.fillText("No quiz sessions recorded yet. Submit a quiz above to see the trend!", padL + 20, padT + plotH / 2);
+    return;
+  }
+
+  const getX = (idx) => history.length === 1 ? padL + plotW / 2 : padL + (idx / (history.length - 1)) * plotW;
+  const getY = (val) => padT + plotH - (Math.min(1, Math.max(0, val)) * plotH);
+
+  // Draw Raw CLI Line (Gray)
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  history.forEach((pt, idx) => {
+    const x = getX(idx), y = getY(pt.cli);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Draw Smoothed Load Line (Blue)
+  ctx.strokeStyle = "#2563eb";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  history.forEach((pt, idx) => {
+    const x = getX(idx), y = getY(pt.smoothed);
+    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Draw Points & Session Labels
+  history.forEach((pt, idx) => {
+    const x = getX(idx);
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath(); ctx.arc(x, getY(pt.cli), 4, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "#2563eb";
+    ctx.beginPath(); ctx.arc(x, getY(pt.smoothed), 5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "#334155";
+    ctx.fillText(`S${pt.session}`, x - 8, h - 8);
+  });
+
+  // Legend
+  ctx.fillStyle = "#94a3b8"; ctx.fillRect(padL, 4, 12, 12);
+  ctx.fillStyle = "#334155"; ctx.fillText("Raw CLI", padL + 16, 14);
+  ctx.fillStyle = "#2563eb"; ctx.fillRect(padL + 85, 4, 12, 12);
+  ctx.fillStyle = "#334155"; ctx.fillText("Smoothed Load", padL + 101, 14);
+}
+
+
+initQuiz();
+loadDashboard();
+</script>
+</body>
+</html>
+
