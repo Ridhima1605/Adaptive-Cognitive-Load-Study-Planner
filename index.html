@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Adaptive Study Planner (Cognitive Load Aware)</title>
-  <script src="https://jsdelivr.net"></script>
+  <title>AI Adaptive Study Planner</title>
   <style>
     :root { --primary: #1e3a8a; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; }
     body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
@@ -17,7 +16,7 @@
     .badge.High { background: #fee2e2; color: #991b1b; }
     .btn { background: #2563eb; color: white; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
     .btn:hover { background: #1d4ed8; }
-    .btn-outline { background: white; color: var(--primary); border: 1px solid white; }
+    .btn-outline { background: white; color: var(--primary); }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
     @media (max-width: 850px) { .grid { grid-template-columns: 1fr; } }
     .card { background: var(--card); padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
@@ -29,6 +28,7 @@
     .quiz-q { background: #f8fafc; padding: 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
     .opt-btn { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: white; cursor: pointer; }
     .opt-btn.selected { background: #dbeafe; border-color: #2563eb; font-weight: 600; }
+    .hint-btn { font-size: 12px; color: #2563eb; background: none; border: none; cursor: pointer; padding: 0; margin-top: 4px; }
     .hint-text { font-size: 13px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 4px; margin-top: 6px; display: none; }
     .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
     .modal-content { background: white; padding: 24px; border-radius: 10px; max-width: 440px; width: 90%; }
@@ -39,30 +39,29 @@
 <div class="container">
   <header>
     <div>
-      <h1>AI Adaptive Study Planner</h1>
-      <small id="studentInfo">Loading student profile...</small>
+      <h1>AI Adaptive Study Planner <span id="envTag" style="font-size:12px; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:10px;">Live</span></h1>
+      <small id="studentInfo">Loading profile...</small>
     </div>
-    <div style="display:flex; gap:10px; align-items:center;">
-      <span id="loadBadge" class="badge">Load: --</span>
-      <button class="btn btn-outline" onclick="toggleMode()">Mode: <span id="modeLabel">--</span></button>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <span id="loadBadge" class="badge Moderate">Load: --</span>
+      <button class="btn btn-outline" onclick="toggleMode()">Mode: <span id="modeLabel">ADAPTIVE</span></button>
+      <button class="btn" style="background:#0f172a; font-size:12px;" onclick="resetDemo()">Reset Demo</button>
     </div>
   </header>
 
   <div class="grid">
-    <!-- Left Column: Adaptive Study Plan & Topic Mastery -->
     <div>
       <div class="card">
         <h2>Today's Generated Study Plan</h2>
-        <div class="rule-box" id="firedRuleBox">Loading recommendation rule...</div>
+        <div class="rule-box" id="firedRuleBox">Loading rule...</div>
         <p style="font-size:13px; color:#475569;" id="capacitySummary"></p>
         <table>
           <thead><tr><th>Block #</th><th>Topic</th><th>Subject</th><th>Duration</th><th>Priority</th></tr></thead>
           <tbody id="scheduleTable"></tbody>
         </table>
       </div>
-
       <div class="card" style="margin-top:20px;">
-        <h2>Topic Mastery & Exam Countdown</h2>
+        <h2>Topic Mastery &amp; Exam Countdown</h2>
         <table>
           <thead><tr><th>Topic</th><th>Difficulty</th><th>Mastery</th><th>Exam In</th><th>Repeated Errors</th></tr></thead>
           <tbody id="topicsTable"></tbody>
@@ -70,270 +69,285 @@
       </div>
     </div>
 
-    <!-- Right Column: 5-Question Quiz & Cognitive Load Chart -->
     <div>
       <div class="card">
         <h2>5-Question Diagnostic Quiz Block</h2>
         <label style="font-size:13px; font-weight:600;">Select Topic to Practice:</label>
         <select id="topicSelect"></select>
         <div id="quizContainer"></div>
-        <button class="btn" style="width:100%; margin-top:10px;" onclick="openRatingModal()">Submit Quiz & Log Effort</button>
+        <button class="btn" style="width:100%; margin-top:10px;" onclick="openRatingModal()">Submit Quiz &amp; Log Effort</button>
       </div>
-
       <div class="card" style="margin-top:20px;">
         <h2>Cognitive Load Trend (CLI vs. Smoothed Load)</h2>
-        <canvas id="loadChart" height="160"></canvas>
+        <canvas id="loadChart" height="220"></canvas>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Post-Quiz Effort & NASA-TLX Modal -->
 <div class="modal" id="ratingModal">
   <div class="modal-content">
     <h3 style="margin-top:0; color:var(--primary);">Post-Session Self-Report</h3>
-    <p style="font-size:13px; color:#475569;">Required for pilot ground-truth validation (Section 5).</p>
+    <p style="font-size:13px; color:#475569;">Required for workload calibration and ground-truth tracking.</p>
     <label>Mental Effort Rating (1 = Very Low, 9 = Very High):</label>
     <input type="number" id="effortInput" min="1" max="9" value="5" />
-
     <div id="nasaDiv" style="display:none;">
       <label>NASA-TLX Overall Workload Score (0 - 100) [Every 3rd Session]:</label>
       <input type="number" id="nasaInput" min="0" max="100" placeholder="e.g., 55" />
     </div>
-
     <div style="display:flex; gap:10px; justify-content:flex-end;">
       <button class="btn" style="background:#64748b;" onclick="closeModal()">Cancel</button>
-      <button class="btn" onclick="submitQuizData()">Save & Update Plan</button>
+      <button class="btn" onclick="submitQuizData()">Save &amp; Update Plan</button>
     </div>
   </div>
 </div>
 
 <script>
-const API_BASE = "http://localhost:8080/api";
+
+const APIURL = "http://localhost:8080/api";
+let useLocal = (window.location.port !== "8080");
 let sessionCount = 0;
-let chartInstance = null;
 
-// Sample 5-question diagnostic block
-const sampleQuestions = [
-  { q: "Q1. What is the derivative of sin(2x)?", opts: ["cos(2x)", "2cos(2x)", "-2cos(2x)"], ans: 1, hint: "Use the chain rule: d/dx[sin(u)] = cos(u) * du/dx." },
-  { q: "Q2. Snell's law relates angles of incidence and refraction to:", opts: ["Wavelength only", "Refractive indices", "Lens focal length"], ans: 1, hint: "n1 * sin(theta1) = n2 * sin(theta2)." },
-  { q: "Q3. If f(x) = x^3 - 3x, where is the local minimum?", opts: ["x = 1", "x = -1", "x = 0"], ans: 0, hint: "Set f'(x) = 3x^2 - 3 = 0 and check f''(x) > 0." },
-  { q: "Q4. Total internal reflection occurs when light travels from:", opts: ["Rarer to denser medium", "Denser to rarer medium", "Vacuum to glass"], ans: 1, hint: "Angle of incidence must exceed the critical angle in the denser medium." },
-  { q: "Q5. Evaluate integral of 2x * e^(x^2) dx:", opts: ["e^(x^2) + C", "2e^(x^2) + C", "x^2 * e^(x^2) + C"], ans: 0, hint: "Substitute u = x^2, so du = 2x dx." }
-];
+const questions = new Array(
+  { q: "Q1. What is the derivative of sin(2x)?", opts: new Array("cos(2x)", "2cos(2x)", "-2cos(2x)"), ans: 1, hint: "Chain rule: d/dx[sin(u)] = cos(u) * du/dx." },
+  { q: "Q2. Snell's law relates angles of incidence and refraction to:", opts: new Array("Wavelength only", "Refractive indices", "Lens focal length"), ans: 1, hint: "n1 * sin(theta1) = n2 * sin(theta2)." },
+  { q: "Q3. If f(x) = x^3 - 3x, where is the local minimum?", opts: new Array("x = 1", "x = -1", "x = 0"), ans: 0, hint: "Set f'(x) = 3x^2 - 3 = 0 and check f''(x) > 0." },
+  { q: "Q4. Total internal reflection occurs when light travels from:", opts: new Array("Rarer to denser medium", "Denser to rarer medium", "Vacuum to glass"), ans: 1, hint: "Angle must exceed the critical angle in the denser medium." },
+  { q: "Q5. Evaluate integral of 2x * e^(x^2) dx:", opts: new Array("e^(x^2) + C", "2e^(x^2) + C", "x^2 * e^(x^2) + C"), ans: 0, hint: "Substitute u = x^2, so du = 2x dx." }
+);
 
-let quizState = [];
-let sessionStartTime = Date.now();
+let quizState = new Array();
+let sessionStart = Date.now();
 
-function initQuiz() {
-  sessionStartTime = Date.now();
-  quizState = sampleQuestions.map(() => ({
-    selected: null,
-    retries: 0,
-    hintUsed: 0,
-    qStart: Date.now(),
-    timeSpentSec: 45
-  }));
-
-  const container = document.getElementById("quizContainer");
-  container.innerHTML = "";
-  sampleQuestions.forEach((item, idx) => {
-    const div = document.createElement("div");
-    div.className = "quiz-q";
-    let optsHtml = item.opts.map((opt, oIdx) =>
-      `<button class="opt-btn" id="opt_${idx}_${oIdx}" onclick="selectOption(${idx}, ${oIdx})">${opt}</button>`
-    ).join("");
-    div.innerHTML = `
-      <div style="font-weight:600; font-size:14px; margin-bottom:6px;">${item.q}</div>
-      ${optsHtml}
-      <button style="font-size:12px; color:#2563eb; background:none; border:none; cursor:pointer; padding:0; margin-top:4px;" onclick="showHint(${idx})">Need a Hint?</button>
-      <div class="hint-text" id="hint_${idx}">${item.hint}</div>
-    `;
-    container.appendChild(div);
-  });
-}
-
-function selectOption(qIdx, oIdx) {
-  const state = quizState[qIdx];
-  if (state.selected !== null && state.selected !== oIdx) {
-    state.retries += 1;
-  }
-  state.selected = oIdx;
-  state.timeSpentSec = Math.max(5, (Date.now() - state.qStart) / 1000);
-
-  sampleQuestions[qIdx].opts.forEach((_, i) => {
-    document.getElementById(`opt_${qIdx}_${i}`).classList.toggle("selected", i === oIdx);
-  });
-}
-
-function showHint(qIdx) {
-  quizState[qIdx].hintUsed = 1;
-  document.getElementById(`hint_${qIdx}`).style.display = "block";
-}
-
-function openRatingModal() {
-  document.getElementById("nasaDiv").style.display = ((sessionCount + 1) % 3 === 0) ? "block" : "none";
-  document.getElementById("ratingModal").style.display = "flex";
-}
-
-function closeModal() {
-  document.getElementById("ratingModal").style.display = "none";
-}
-
-async function submitQuizData() {
-  let correctCount = 0;
-  let times = [];
-  let totalRetries = 0;
-  let totalHints = 0;
-
-  sampleQuestions.forEach((q, idx) => {
-    const st = quizState[idx];
-    if (st.selected === q.ans && st.hintUsed === 0) correctCount++;
-    times.push(st.timeSpentSec);
-    totalRetries += (1 + st.retries);
-    totalHints += st.hintUsed;
-  });
-
-  times.sort((a, b) => a - b);
-  const medianTime = times[Math.floor(times.length / 2)];
-  const durationMin = Math.max(1, (Date.now() - sessionStartTime) / 60000);
-
-  const payload = {
-    topicId: document.getElementById("topicSelect").value,
-    accuracy: (correctCount / sampleQuestions.length).toFixed(2),
-    medianTimeSec: medianTime.toFixed(1),
-    avgRetries: (totalRetries / sampleQuestions.length).toFixed(2),
-    hintRate: (totalHints / sampleQuestions.length).toFixed(2),
-    durationMin: durationMin.toFixed(1),
-    effortRating: document.getElementById("effortInput").value,
-    nasaTlx: document.getElementById("nasaInput").value
+function getState() {
+  const saved = localStorage.getItem("clpdemo6");
+  if (saved) return JSON.parse(saved);
+  const init = {
+    student: { name: "Ridhima Goel & Saksham Sodhi", hMax: 2.0, usualMin: 25.0, currentLoad: 0.40, loadLevel: "Moderate", prevLoadLevel: "Moderate", planMode: "ADAPTIVE" },
+    topics: new Array(
+      { id: 1, subject: "Mathematics", name: "Differential Calculus", difficulty: 3, baseHours: 2.0, mastery: 0.45, daysLeft: 2, weight: 0.40, errors: 1 },
+      { id: 2, subject: "Physics", name: "Wave Optics", difficulty: 2, baseHours: 1.5, mastery: 0.55, daysLeft: 5, weight: 0.35, errors: 0 },
+      { id: 3, subject: "Computer Science", name: "Graph Algorithms", difficulty: 3, baseHours: 2.0, mastery: 0.65, daysLeft: 9, weight: 0.25, errors: 0 }
+    ),
+    history: new Array(
+      { session: 1, cli: 0.38, smoothed: 0.38, effort: 5 },
+      { session: 2, cli: 0.42, smoothed: 0.40, effort: 5 }
+    ),
+    lastAcc: 0.75
   };
-  await fetch(`${API_BASE}/submit-quiz`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
+  localStorage.setItem("clpdemo6", JSON.stringify(init));
+  return init;
+}
 
-  closeModal();
+function resetDemo() {
+  localStorage.removeItem("clpdemo6");
   initQuiz();
   loadDashboard();
 }
 
+function computeLocalDashboard(state) {
+  const s = state.student;
+  const minDays = Math.min.apply(null, state.topics.map(function(t) { return t.daysLeft; }));
+  const maxErrors = Math.max.apply(null, state.topics.map(function(t) { return t.errors; }));
+  let rule = "Standard Adaptive Schedule active.";
+  if (s.planMode === "FIXED") rule = "FIXED MODE: Unadapted 45-min blocks active (Control Condition).";
+  else if (minDays <= 3) rule = "R1 (Exam Urgency): Exam within 3 days -> Prioritizing weak topics and revision.";
+  else if (maxErrors >= 3) rule = "R2 (Repeated Errors): 3+ errors -> Adding targeted revision before new content.";
+  else if (s.loadLevel !== s.prevLoadLevel) rule = "Oscillation Guard: Load shifted (" + s.prevLoadLevel + " -> " + s.loadLevel + "). Confirming over 2 sessions.";
+  else if (s.loadLevel === "High") rule = state.lastAcc < 0.6 ? "R3a (High Load & Acc < 60%): Splitting into 25-min blocks, adding hints." : "R3b (High Load): Shortening sessions to 25-min blocks.";
+  else if (s.loadLevel === "Moderate") rule = "R4 (Moderate Load): Balanced 35-min study blocks at 85% capacity.";
+  else if (s.loadLevel === "Low" && state.lastAcc > 0.8) rule = "R5 (Low Load & Acc > 80%): Advancing next topic at 100% capacity.";
+
+  const eff = s.planMode === "FIXED" ? "Low" : s.loadLevel;
+  const f = eff === "Low" ? 1.0 : (eff === "Moderate" ? 0.85 : 0.70);
+  const blockMin = eff === "Low" ? 45 : (eff === "Moderate" ? 35 : 25);
+  const capMin = Math.round(s.hMax * 60 * f);
+  const revMin = Math.round(capMin * 0.20);
+  let left = capMin - revMin;
+const pool = state.topics.map(function(t) { return Object.assign({}, t, { r: t.baseHours * (1 - t.mastery) }); });
+const blocks = new Array();
+while (left >= blockMin) {
+let best = null, bestP = -1;
+for (let i = 0; i < pool.length; i++) {
+if (pool[i].r <= 0.001) continue;
+const p = (pool[i].weight * pool[i].r) / Math.max(pool[i].daysLeft, 1);
+if (p > bestP) { bestP = p; best = pool[i]; }
+}
+if (!best) break;
+blocks.push({ topic: best.name, subject: best.subject, durationMin: blockMin, priority: bestP.toFixed(3) });
+best.r = Math.max(0, best.r - blockMin / 60);
+left -= blockMin;
+}
+return {
+student: { name: s.name, hMax: s.hMax, currentLoad: Number(s.currentLoad).toFixed(3), loadLevel: s.loadLevel, planMode: s.planMode },
+topics: state.topics,
+plan: { capacityMin: capMin, revisionMin: revMin, blockSizeMin: blockMin, firedRule: rule, blocks: blocks },
+history: state.history
+};
+}
+function initQuiz() {
+sessionStart = Date.now();
+quizState = questions.map(function() { return { selected: null, retries: 0, hintUsed: 0, qStart: Date.now(), sec: 45 }; });
+const box = document.getElementById("quizContainer");
+box.innerHTML = "";
+questions.forEach(function(item, idx) {
+const div = document.createElement("div");
+div.className = "quiz-q";
+const qt = document.createElement("div");
+qt.style.fontWeight = "600"; qt.style.fontSize = "14px"; qt.style.marginBottom = "6px";
+qt.textContent = item.q;
+div.appendChild(qt);
+item.opts.forEach(function(opt, oIdx) {
+const b = document.createElement("button");
+b.className = "opt-btn"; b.id = "opt-" + idx + "-" + oIdx; b.textContent = opt;
+b.onclick = function() { selectOpt(idx, oIdx); };
+div.appendChild(b);
+});
+const hb = document.createElement("button");
+hb.className = "hint-btn"; hb.textContent = "Need a Hint?";
+hb.onclick = function() { quizState[idx].hintUsed = 1; document.getElementById("hint-" + idx).style.display = "block"; };
+div.appendChild(hb);
+const ht = document.createElement("div");
+ht.className = "hint-text"; ht.id = "hint-" + idx; ht.textContent = item.hint;
+div.appendChild(ht);
+box.appendChild(div);
+});
+}
+function selectOpt(qIdx, oIdx) {
+const st = quizState[qIdx];
+if (st.selected !== null && st.selected !== oIdx) st.retries += 1;
+st.selected = oIdx;
+st.sec = Math.max(5, (Date.now() - st.qStart) / 1000);
+questions[qIdx].opts.forEach(function(val, i) {
+document.getElementById("opt-" + qIdx + "-" + i).classList.toggle("selected", i === oIdx);
+});
+}
+function openRatingModal() {
+document.getElementById("nasaDiv").style.display = ((sessionCount + 1) % 3 === 0) ? "block" : "none";
+document.getElementById("ratingModal").style.display = "flex";
+}
+function closeModal() { document.getElementById("ratingModal").style.display = "none"; }
+async function submitQuizData() {
+let correct = 0, times = new Array(), retries = 0, hints = 0;
+questions.forEach(function(q, i) {
+const st = quizState[i];
+if (st.selected === q.ans && st.hintUsed === 0) correct++;
+times.push(st.sec); retries += (1 + st.retries); hints += st.hintUsed;
+});
+times.sort(function(a, b) { return a - b; });
+const medT = times[Math.floor(times.length / 2)];
+const durMin = Math.max(1, (Date.now() - sessionStart) / 60000);
+const acc = correct / questions.length;
+const payload = {
+topicId: parseInt(document.getElementById("topicSelect").value),
+accuracy: acc.toFixed(2), medianTimeSec: medT.toFixed(1),
+avgRetries: (retries / 5).toFixed(2), hintRate: (hints / 5).toFixed(2),
+durationMin: durMin.toFixed(1), effortRating: parseInt(document.getElementById("effortInput").value),
+nasaTlx: document.getElementById("nasaInput").value
+};
+if (!useLocal) {
+try { await fetch(APIURL + "/submit-quiz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); }
+catch (e) { useLocal = true; }
+}
+if (useLocal) {
+const st = getState();
+const clip = function(v) { return Math.max(0, Math.min(1, v)); };
+const cli = 0.20 * (clip(1 - acc) + clip((medT / 45) - 1) + clip(((retries / 5) - 1) / 2) + clip(hints / 5) + clip(((durMin / st.student.usualMin) - 1) / 0.5));
+const sm = 0.60 * cli + 0.40 * st.student.currentLoad;
+st.student.prevLoadLevel = st.student.loadLevel;
+st.student.currentLoad = sm;
+st.student.loadLevel = sm < 0.35 ? "Low" : (sm <= 0.65 ? "Moderate" : "High");
+st.lastAcc = acc;
+const top = st.topics.find(function(t) { return t.id === payload.topicId; });
+if (top) { top.mastery = clip(0.7 * top.mastery + 0.3 * acc); top.errors = acc < 0.6 ? top.errors + 1 : 0; }
+st.history.push({ session: st.history.length + 1, cli: Number(cli.toFixed(3)), smoothed: Number(sm.toFixed(3)), effort: payload.effortRating });
+localStorage.setItem("clpdemo6", JSON.stringify(st));
+}
+closeModal(); initQuiz(); loadDashboard();
+}
 async function toggleMode() {
-  await fetch(`${API_BASE}/toggle-mode`, { method: "POST" });
-  loadDashboard();
+if (!useLocal) {
+try { await fetch(APIURL + "/toggle-mode", { method: "POST" }); } catch (e) { useLocal = true; }
 }
-
+if (useLocal) {
+const st = getState();
+st.student.planMode = st.student.planMode === "ADAPTIVE" ? "FIXED" : "ADAPTIVE";
+localStorage.setItem("clpdemo6", JSON.stringify(st));
+}
+loadDashboard();
+}
+function addCell(tr, txt, bold) {
+const td = document.createElement("td");
+if (bold) { const b = document.createElement("b"); b.textContent = txt; td.appendChild(b); }
+else td.textContent = txt;
+tr.appendChild(td);
+}
 async function loadDashboard() {
-  const res = await fetch(`${API_BASE}/dashboard`);
-  const data = await res.json();
-
-  document.getElementById("studentInfo").innerText = `${data.student.name} | Daily Max: ${data.student.hMax} hrs`;
-  const badge = document.getElementById("loadBadge");
-  badge.innerText = `Load: ${data.student.loadLevel} (${data.student.currentLoad})`;
-  badge.className = `badge ${data.student.loadLevel}`;
-  document.getElementById("modeLabel").innerText = data.student.planMode;
-
-  document.getElementById("firedRuleBox").innerText = data.plan.firedRule;
-  document.getElementById("capacitySummary").innerText =
-    `Effective Capacity: ${data.plan.capacityMin} min | Reserved Revision (20%): ${data.plan.revisionMin} min | Block Length: ${data.plan.blockSizeMin} min`;
-
-  const schedBody = document.getElementById("scheduleTable");
-  schedBody.innerHTML = data.plan.blocks.map((b, i) =>
-    `<tr><td>Block ${i + 1}</td><td><b>${b.topic}</b></td><td>${b.subject}</td><td>${b.durationMin} min</td><td>${b.priority}</td></tr>`
-  ).join("");
-
-  const topBody = document.getElementById("topicsTable");
-  const topSelect = document.getElementById("topicSelect");
-  topBody.innerHTML = "";
-  topSelect.innerHTML = "";
-  data.topics.forEach(t => {
-    topBody.innerHTML += `<tr><td>${t.name}</td><td>Level ${t.difficulty}</td><td>${Math.round(t.mastery * 100)}%</td><td>${t.daysLeft} days</td><td>${t.errors}</td></tr>`;
-    topSelect.innerHTML += `<option value="${t.id}">${t.name} (${t.subject})</option>`;
-  });
-
-  sessionCount = data.history.length;
-  renderChart(data.history);
+let data;
+if (!useLocal) {
+try {
+const res = await fetch(APIURL + "/dashboard");
+data = await res.json();
+document.getElementById("envTag").textContent = "MySQL + Java Connected";
+} catch (e) { useLocal = true; }
 }
-
+if (useLocal) {
+data = computeLocalDashboard(getState());
+document.getElementById("envTag").textContent = "Interactive Demo Mode";
+}
+document.getElementById("studentInfo").textContent = data.student.name + " | Daily Max: " + data.student.hMax + " hrs";
+const badge = document.getElementById("loadBadge");
+badge.textContent = "Load: " + data.student.loadLevel + " (" + data.student.currentLoad + ")";
+badge.className = "badge " + data.student.loadLevel;
+document.getElementById("modeLabel").textContent = data.student.planMode;
+document.getElementById("firedRuleBox").textContent = data.plan.firedRule;
+document.getElementById("capacitySummary").textContent = "Effective Capacity: " + data.plan.capacityMin + " min | Reserved Revision (20%): " + data.plan.revisionMin + " min | Block Length: " + data.plan.blockSizeMin + " min";
+const sb = document.getElementById("scheduleTable"); sb.innerHTML = "";
+data.plan.blocks.forEach(function(b, i) {
+const tr = document.createElement("tr");
+addCell(tr, "Block " + (i + 1), false); addCell(tr, b.topic, true); addCell(tr, b.subject, false); addCell(tr, b.durationMin + " min", false); addCell(tr, b.priority, false);
+sb.appendChild(tr);
+});
+const tb = document.getElementById("topicsTable"), ts = document.getElementById("topicSelect");
+tb.innerHTML = ""; ts.innerHTML = "";
+data.topics.forEach(function(t) {
+const tr = document.createElement("tr");
+addCell(tr, t.name, false); addCell(tr, "Level " + t.difficulty, false); addCell(tr, Math.round(t.mastery * 100) + "%", false); addCell(tr, t.daysLeft + " days", false); addCell(tr, String(t.errors), false);
+tb.appendChild(tr);
+const opt = document.createElement("option"); opt.value = t.id; opt.textContent = t.name + " (" + t.subject + ")";
+ts.appendChild(opt);
+});
+sessionCount = data.history.length;
+renderChart(data.history);
+}
 function renderChart(history) {
-  const canvas = document.getElementById("loadChart");
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width = canvas.parentElement.clientWidth - 40;
-  const h = canvas.height = 220;
-  ctx.clearRect(0, 0, w, h);
-
-  const padL = 40, padR = 20, padT = 20, padB = 30;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
-
-  // Draw Grid & Y-Axis Labels (0.0 to 1.0)
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.fillStyle = "#64748b";
-  ctx.font = "12px Segoe UI, sans-serif";
-  for (let i = 0; i <= 4; i++) {
-    const val = (i * 0.25).toFixed(2);
-    const y = padT + plotH - (i * 0.25 * plotH);
-    ctx.beginPath();
-    ctx.moveTo(padL, y);
-    ctx.lineTo(w - padR, y);
-    ctx.stroke();
-    ctx.fillText(val, 5, y + 4);
-  }
-
-  if (!history || history.length === 0) {
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("No quiz sessions recorded yet. Submit a quiz above to see the trend!", padL + 20, padT + plotH / 2);
-    return;
-  }
-
-  const getX = (idx) => history.length === 1 ? padL + plotW / 2 : padL + (idx / (history.length - 1)) * plotW;
-  const getY = (val) => padT + plotH - (Math.min(1, Math.max(0, val)) * plotH);
-
-  // Draw Raw CLI Line (Gray)
-  ctx.strokeStyle = "#94a3b8";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  history.forEach((pt, idx) => {
-    const x = getX(idx), y = getY(pt.cli);
-    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  // Draw Smoothed Load Line (Blue)
-  ctx.strokeStyle = "#2563eb";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  history.forEach((pt, idx) => {
-    const x = getX(idx), y = getY(pt.smoothed);
-    if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-
-  // Draw Points & Session Labels
-  history.forEach((pt, idx) => {
-    const x = getX(idx);
-    ctx.fillStyle = "#94a3b8";
-    ctx.beginPath(); ctx.arc(x, getY(pt.cli), 4, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = "#2563eb";
-    ctx.beginPath(); ctx.arc(x, getY(pt.smoothed), 5, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = "#334155";
-    ctx.fillText(`S${pt.session}`, x - 8, h - 8);
-  });
-
-  // Legend
-  ctx.fillStyle = "#94a3b8"; ctx.fillRect(padL, 4, 12, 12);
-  ctx.fillStyle = "#334155"; ctx.fillText("Raw CLI", padL + 16, 14);
-  ctx.fillStyle = "#2563eb"; ctx.fillRect(padL + 85, 4, 12, 12);
-  ctx.fillStyle = "#334155"; ctx.fillText("Smoothed Load", padL + 101, 14);
+const c = document.getElementById("loadChart"), ctx = c.getContext("2d");
+const w = c.width = c.parentElement.clientWidth - 40, h = c.height = 220;
+ctx.clearRect(0, 0, w, h);
+const pL = 40, pR = 20, pT = 24, pB = 30, pw = w - pL - pR, ph = h - pT - pB;
+ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "#64748b"; ctx.font = "12px Segoe UI, sans-serif";
+for (let i = 0; i <= 4; i++) {
+const y = pT + ph - (i * 0.25 * ph);
+ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(w - pR, y); ctx.stroke();
+ctx.fillText((i * 0.25).toFixed(2), 5, y + 4);
 }
-
-
+const gx = function(i) { return history.length === 1 ? pL + pw / 2 : pL + (i / (history.length - 1)) * pw; };
+const gy = function(v) { return pT + ph - (Math.min(1, Math.max(0, v)) * ph); };
+ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.beginPath();
+history.forEach(function(pt, i) { i === 0 ? ctx.moveTo(gx(i), gy(pt.cli)) : ctx.lineTo(gx(i), gy(pt.cli)); }); ctx.stroke();
+ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 3; ctx.beginPath();
+history.forEach(function(pt, i) { i === 0 ? ctx.moveTo(gx(i), gy(pt.smoothed)) : ctx.lineTo(gx(i), gy(pt.smoothed)); }); ctx.stroke();
+history.forEach(function(pt, i) {
+ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(gx(i), gy(pt.cli), 4, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = "#2563eb"; ctx.beginPath(); ctx.arc(gx(i), gy(pt.smoothed), 5, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = "#334155"; ctx.fillText("S" + pt.session, gx(i) - 8, h - 8);
+});
+ctx.fillStyle = "#94a3b8"; ctx.fillRect(pL, 4, 12, 12); ctx.fillStyle = "#334155"; ctx.fillText("Raw CLI", pL + 16, 14);
+ctx.fillStyle = "#2563eb"; ctx.fillRect(pL + 85, 4, 12, 12); ctx.fillStyle = "#334155"; ctx.fillText("Smoothed Load", pL + 101, 14);
+}
 initQuiz();
 loadDashboard();
+
 </script>
-</body>
-</html>
+
 
